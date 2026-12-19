@@ -1,0 +1,891 @@
+{
+  "name": "InvoiceFlow – Automatyzacja faktur",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "d18dfa7b-dd3b-4659-b12c-e87adf0e04e3",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "jsCode": "const faktura = {\n  numer_faktury: \"FV/2026/002\",\n  data_wystawienia: \"2026-12-19\",\n  kontrahent: \"ABC Handel Sp. z o.o.\",\n  nip: \"1234567890\",\n  netto: 1000,\n  vat: 230,\n  brutto: 1230\n};\n\nreturn [{ json: faktura }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "f750a748-660e-44da-8ebb-1087b2ee66de",
+      "name": "Dane faktury testowej"
+    },
+    {
+      "parameters": {
+        "jsCode": "const faktura = $input.first().json;\n\nconst netto = Number(faktura.netto);\nconst vat = Number(faktura.vat);\nconst brutto = Number(faktura.brutto);\n\nconst suma = netto + vat;\n\nconst poprawna = suma === brutto;\n\nreturn [{\n  json: {\n    ...faktura,\n    suma_wyliczona: suma,\n    kontrola_kwot: poprawna ? \"POPRAWNA\" : \"BŁĘDNA\",\n    status: poprawna ? \"FAKTURA POPRAWNA\" : \"BŁĄD KWOT\"\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "6d72fef9-e2ce-486d-a851-fc098fac7185",
+      "name": "Walidacja faktury"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "2b1f5001-199a-423a-9b36-343a548f0ced",
+              "leftValue": "={{ $json.kontrola_kwot }}",
+              "rightValue": "POPRAWNA",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        672,
+        0
+      ],
+      "id": "fd6c59d3-f476-4bfc-847a-5eb0c4f6f6e4",
+      "name": "Czy faktura jest poprawna?"
+    },
+    {
+      "parameters": {
+        "jsCode": "const faktura = $input.first().json;\n\nreturn [{\n  json: {\n    ...faktura,\n    klucz_duplikatu: `${faktura.nip}|${faktura.numer_faktury}`\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        -96
+      ],
+      "id": "e85c2714-e1cb-477f-bde8-e8c35c494a72",
+      "name": "Przygotowanie klucza duplikatu"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "DEMO_SPREADSHEET_ID",
+          "mode": "list",
+          "cachedResultName": "InvoiceFlow",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/DEMO_SPREADSHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Rejestr_faktur",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/DEMO_SPREADSHEET_ID/edit"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Klucz_duplikatu",
+              "lookupValue": "={{ $('Przygotowanie klucza duplikatu').first().json.klucz_duplikatu }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1120,
+        -96
+      ],
+      "id": "7915097a-d559-4add-acb3-5f27ece17164",
+      "name": "Sprawdzenie rejestru faktur",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "DEMO_CREDENTIAL_ID",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "e7bb2e12-c068-41f6-9248-8193ae8c2358",
+              "leftValue": "={{ $json.row_number.toString() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1344,
+        -96
+      ],
+      "id": "5c819919-0ed1-46dc-8a39-4cd7cfa3bd20",
+      "name": "Czy faktura już istnieje?"
+    },
+    {
+      "parameters": {
+        "jsCode": "const faktura = $('Przygotowanie klucza duplikatu').first().json;\n\nreturn [{\n  json: {\n    ...faktura,\n    status: \"DUPLIKAT\",\n    komunikat: `Faktura ${faktura.numer_faktury} już znajduje się w rejestrze.`,\n    wykryto_duplikat: true\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        -192
+      ],
+      "id": "70301ede-7089-452c-9ccd-558225dce13e",
+      "name": "Oznaczenie duplikatu"
+    },
+    {
+      "parameters": {
+        "jsCode": "const faktura = $input.first().json;\n\nreturn [{\n  json: {\n    ...faktura,\n    status: \"BŁĄD KWOT\",\n    komunikat: `Kontrola kwot nie powiodła się. Netto + VAT = ${faktura.suma_wyliczona}, a brutto = ${faktura.brutto}.`,\n    wykryto_blad: true\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        96
+      ],
+      "id": "88ae2858-485b-46e4-84b6-41003fe5ef79",
+      "name": "Oznaczenie błędnej faktury"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "DEMO_SPREADSHEET_ID",
+          "mode": "list",
+          "cachedResultName": "InvoiceFlow",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/DEMO_SPREADSHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Rejestr_faktur",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/DEMO_SPREADSHEET_ID/edit"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Numer_faktury": "={{ $('Przygotowanie klucza duplikatu').first().json.numer_faktury }}",
+            "Data_wystawienia": "={{ $('Przygotowanie klucza duplikatu').first().json.data_wystawienia }}",
+            "Kontrahent": "={{ $('Przygotowanie klucza duplikatu').first().json.kontrahent }}",
+            "NIP": "={{ $('Przygotowanie klucza duplikatu').first().json.nip }}",
+            "Netto": "={{ $('Przygotowanie klucza duplikatu').first().json.netto }}",
+            "VAT": "={{ $('Przygotowanie klucza duplikatu').first().json.vat }}",
+            "Brutto": "={{ $('Przygotowanie klucza duplikatu').first().json.brutto }}",
+            "Status": "={{ $('Przygotowanie klucza duplikatu').first().json.status }}",
+            "Kontrola_kwot": "={{ $('Przygotowanie klucza duplikatu').first().json.kontrola_kwot }}",
+            "Klucz_duplikatu": "={{ $('Przygotowanie klucza duplikatu').first().json.klucz_duplikatu }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Numer_faktury",
+              "displayName": "Numer_faktury",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Data_wystawienia",
+              "displayName": "Data_wystawienia",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Kontrahent",
+              "displayName": "Kontrahent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "NIP",
+              "displayName": "NIP",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Netto",
+              "displayName": "Netto",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "VAT",
+              "displayName": "VAT",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Brutto",
+              "displayName": "Brutto",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Kontrola_kwot",
+              "displayName": "Kontrola_kwot",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Klucz_duplikatu",
+              "displayName": "Klucz_duplikatu",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1568,
+        -48
+      ],
+      "id": "2313fa7b-f5a2-4519-8633-dbef27a71fb5",
+      "name": "Zapis nowej faktury",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "DEMO_CREDENTIAL_ID",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "DEMO_SPREADSHEET_ID",
+          "mode": "list",
+          "cachedResultName": "InvoiceFlow",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/DEMO_SPREADSHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 547576374,
+          "mode": "list",
+          "cachedResultName": "Bledne_faktury",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/DEMO_SPREADSHEET_ID/edit"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Komunikat": "={{ $('Oznaczenie błędnej faktury').first().json.komunikat }}",
+            "Numer_faktury": "={{ $('Oznaczenie błędnej faktury').first().json.numer_faktury }}",
+            "Status": "={{ $('Oznaczenie błędnej faktury').first().json.status }}",
+            "Suma_wyliczona": "={{ $('Oznaczenie błędnej faktury').first().json.suma_wyliczona }}",
+            "Brutto": "={{ $('Oznaczenie błędnej faktury').first().json.brutto }}",
+            "VAT": "={{ $('Oznaczenie błędnej faktury').first().json.vat }}",
+            "Netto": "={{ $('Oznaczenie błędnej faktury').first().json.netto }}",
+            "NIP": "={{ $('Oznaczenie błędnej faktury').first().json.nip }}",
+            "Kontrahent": "={{ $('Oznaczenie błędnej faktury').first().json.kontrahent }}",
+            "Data_wystawienia": "={{ $('Oznaczenie błędnej faktury').first().json.data_wystawienia }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Numer_faktury",
+              "displayName": "Numer_faktury",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Data_wystawienia",
+              "displayName": "Data_wystawienia",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Kontrahent",
+              "displayName": "Kontrahent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "NIP",
+              "displayName": "NIP",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Netto",
+              "displayName": "Netto",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "VAT",
+              "displayName": "VAT",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Brutto",
+              "displayName": "Brutto",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Suma_wyliczona",
+              "displayName": "Suma_wyliczona",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Komunikat",
+              "displayName": "Komunikat",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1152,
+        160
+      ],
+      "id": "d898ff7e-91f0-4c1b-a6c8-5d3ecbd39b7b",
+      "name": "Rejestr błędnych faktur",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "DEMO_CREDENTIAL_ID",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "demo@example.com",
+        "subject": "={{ 'BŁĄD FAKTURY – ' + $('Oznaczenie błędnej faktury').first().json.numer_faktury }}",
+        "emailType": "text",
+        "message": "={{\n'Wykryto błędną fakturę.\\n\\n' +\n'Numer: ' + $('Oznaczenie błędnej faktury').first().json.numer_faktury + '\\n' +\n'Kontrahent: ' + $('Oznaczenie błędnej faktury').first().json.kontrahent + '\\n' +\n'NIP: ' + $('Oznaczenie błędnej faktury').first().json.nip + '\\n' +\n'Netto: ' + $('Oznaczenie błędnej faktury').first().json.netto + '\\n' +\n'VAT: ' + $('Oznaczenie błędnej faktury').first().json.vat + '\\n' +\n'Brutto: ' + $('Oznaczenie błędnej faktury').first().json.brutto + '\\n' +\n'Wyliczona suma: ' + $('Oznaczenie błędnej faktury').first().json.suma_wyliczona + '\\n\\n' +\n'Problem: ' + $('Oznaczenie błędnej faktury').first().json.komunikat\n}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1376,
+        160
+      ],
+      "id": "612c3a89-d86a-42e1-85e6-380cb8930cda",
+      "name": "Powiadomienie – Błędna faktura",
+      "webhookId": "DEMO_WEBHOOK_ID",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "DEMO_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "DEMO_SPREADSHEET_ID",
+          "mode": "list",
+          "cachedResultName": "InvoiceFlow",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/DEMO_SPREADSHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 994327047,
+          "mode": "list",
+          "cachedResultName": "Duplikaty",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/DEMO_SPREADSHEET_ID/edit"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Numer_faktury": "={{ $('Oznaczenie duplikatu').first().json.numer_faktury }}",
+            "Data_wystawienia": "={{ $('Oznaczenie duplikatu').first().json.data_wystawienia }}",
+            "Kontrahent": "={{ $('Oznaczenie duplikatu').first().json.kontrahent }}",
+            "NIP": "={{ $('Oznaczenie duplikatu').first().json.nip }}",
+            "Status": "={{ $('Oznaczenie duplikatu').first().json.status }}",
+            "Komunikat": "={{ $('Oznaczenie duplikatu').first().json.komunikat }}",
+            "Klucz_duplikatu": "={{ $('Oznaczenie duplikatu').first().json.klucz_duplikatu }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Numer_faktury",
+              "displayName": "Numer_faktury",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Data_wystawienia",
+              "displayName": "Data_wystawienia",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Kontrahent",
+              "displayName": "Kontrahent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "NIP",
+              "displayName": "NIP",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Komunikat",
+              "displayName": "Komunikat",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Klucz_duplikatu",
+              "displayName": "Klucz_duplikatu",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2320,
+        -144
+      ],
+      "id": "a739db29-7aa7-4df7-9c82-a9a470f26ddf",
+      "name": "Rejestr duplikatów",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "DEMO_CREDENTIAL_ID",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "demo@example.com",
+        "subject": "={{ 'DUPLIKAT FAKTURY – ' + $('Oznaczenie duplikatu').first().json.numer_faktury }}",
+        "emailType": "text",
+        "message": "={{\n'Wykryto ponownie przesłaną fakturę.\\n\\n' +\n'Numer faktury: ' + $('Oznaczenie duplikatu').first().json.numer_faktury + '\\n' +\n'Kontrahent: ' + $('Oznaczenie duplikatu').first().json.kontrahent + '\\n' +\n'NIP: ' + $('Oznaczenie duplikatu').first().json.nip + '\\n' +\n'Data wystawienia: ' + $('Oznaczenie duplikatu').first().json.data_wystawienia + '\\n' +\n'Klucz duplikatu: ' + $('Oznaczenie duplikatu').first().json.klucz_duplikatu + '\\n\\n' +\n'System zablokował ponowny zapis tej faktury.'\n}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2512,
+        -176
+      ],
+      "id": "b14a2e77-2355-4f41-b548-094c6e82c434",
+      "name": "Powiadomienie – Wykryty duplikat",
+      "webhookId": "DEMO_WEBHOOK_ID",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "DEMO_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "7f29a4e2-1ae9-45bf-b305-73ac773e29f6",
+              "leftValue": "={{ $json.row_number.toString() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2096,
+        -192
+      ],
+      "id": "01a9c4e7-2347-461d-953a-dec2b3d0d7a1",
+      "name": "Czy duplikat już zapisany?"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "DEMO_SPREADSHEET_ID",
+          "mode": "list",
+          "cachedResultName": "InvoiceFlow",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/DEMO_SPREADSHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 994327047,
+          "mode": "list",
+          "cachedResultName": "Duplikaty",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/DEMO_SPREADSHEET_ID/edit"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Klucz_duplikatu",
+              "lookupValue": "={{ $('Oznaczenie duplikatu').first().json.klucz_duplikatu }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1792,
+        -192
+      ],
+      "id": "9fba636a-527d-4251-9071-423d709915fd",
+      "name": "Sprawdzenie rejestru duplikatów",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "DEMO_CREDENTIAL_ID",
+          "name": "Google Sheets account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Dane faktury testowej",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dane faktury testowej": {
+      "main": [
+        [
+          {
+            "node": "Walidacja faktury",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Walidacja faktury": {
+      "main": [
+        [
+          {
+            "node": "Czy faktura jest poprawna?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Czy faktura jest poprawna?": {
+      "main": [
+        [
+          {
+            "node": "Przygotowanie klucza duplikatu",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Oznaczenie błędnej faktury",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Przygotowanie klucza duplikatu": {
+      "main": [
+        [
+          {
+            "node": "Sprawdzenie rejestru faktur",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sprawdzenie rejestru faktur": {
+      "main": [
+        [
+          {
+            "node": "Czy faktura już istnieje?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Czy faktura już istnieje?": {
+      "main": [
+        [
+          {
+            "node": "Oznaczenie duplikatu",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Zapis nowej faktury",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Oznaczenie błędnej faktury": {
+      "main": [
+        [
+          {
+            "node": "Rejestr błędnych faktur",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rejestr błędnych faktur": {
+      "main": [
+        [
+          {
+            "node": "Powiadomienie – Błędna faktura",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Oznaczenie duplikatu": {
+      "main": [
+        [
+          {
+            "node": "Sprawdzenie rejestru duplikatów",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rejestr duplikatów": {
+      "main": [
+        [
+          {
+            "node": "Powiadomienie – Wykryty duplikat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Czy duplikat już zapisany?": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Rejestr duplikatów",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sprawdzenie rejestru duplikatów": {
+      "main": [
+        [
+          {
+            "node": "Czy duplikat już zapisany?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "de26225e-1ce1-41cd-bcd4-f2c3f60fb484",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "DEMO_INSTANCE_ID"
+  },
+  "nodeGroups": [],
+  "id": "pgnAJzYxl7Edei84",
+  "tags": []
+}
