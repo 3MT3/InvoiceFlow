@@ -68,17 +68,17 @@ It validates invoice amounts, detects duplicate invoices, stores records in Goog
 
 **Project status:** Working MVP using manually supplied test data.
 
-#
+
 ## Screenshots
 
 ### Workflow overview
-![Workflow overview](./screenshots/01-workflow-overview.png)
+![Workflow overview](./Screenshots/01-workflow-overview.png)
 
 ### Invoice validation
-![Invoice validation](./screenshots/02-invoice-validation.png)
+![Invoice validation](./Screenshots/02-invoice-validation.png)
 
 ### Duplicate detection
-![Duplicate detection](./screenshots/03-duplicate-detection.png)
+![Duplicate detection](./Screenshots/03-duplicate-detection.png)
 
 ### Invalid invoice
-![Invalid invoice](./screenshots/04-invalid-invoice.png)
+![Invalid invoice](./Screenshots/04-invalid-invoice.png)
